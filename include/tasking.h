@@ -15,8 +15,8 @@ typedef struct {
 	uint32_t psr;
 	uint32_t pc;
 	uint32_t npc;
-	uint32_t f[32];
 	uint32_t fsr;
+	uint32_t f[32];
 	wndw_t   wndw;
 } task_ctx_t;
 

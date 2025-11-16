@@ -49,8 +49,8 @@ int main()
 	//printf("hello world %03d %f %lf\n", 1231321, 2.0, 2.01);
 	//fprintf(fp, "%d fg\n", 2);
 
-	rrte_task = init_task(fun1, sp_fun1, sizeof(sp_fun1));
-        f2 = init_task(fun2, sp_fun2, sizeof(sp_fun2));
+	rrte_task = init_task(&fun1, sp_fun1, sizeof(sp_fun1));
+        f2 = init_task(*fun2, sp_fun2, sizeof(sp_fun2));
 
 	timer_init(100);
 	cur_task = &rrte_task;
