@@ -85,8 +85,9 @@ timer_interrupt_handler:
 	!st %l4, [%l3]
 	set 0x80000318, %l3 ! first timer
 	ld [%l3], %l4
-	or %l4, 0x10, %l4
-	st %l4, [%l3] ! clear interrupt pending bit in timer reg
+	or %l4, 0x10, %l4    ! clear pending bit
+	andn %l4, 0x01, %l4  ! disable timer
+	st %l4, [%l3]
 	! make space for the ctx
 	set rrte_task, %l3
 	set store_curtask_ctx_int_path, %l4

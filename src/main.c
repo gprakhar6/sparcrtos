@@ -10,7 +10,7 @@ static uint8_t __attribute__((aligned(8))) sp_fun1[4096];
 static uint8_t __attribute__((aligned(8))) sp_fun2[4096];
 
 
-task_ctx_t *f2;
+void *f2;
 
 uint32_t x1 = 0, x2 = 0;
 double dx1 = 0.0, dx2 = 0.0;
@@ -23,21 +23,13 @@ int fun1_1(int x)
 		return 1;
 }
 
-void fun1()
+void guidance()
 {
-	while(1) {
-		x1 = fun1_1(10);
-		//x1 += 1;
-		dx1 += 1.0;
-		YieldTo(&f2);
-	}
-}
-
-void fun2()
-{
+	double val = 0.0;
 	while(1) {
 		x2++;
-		dx2 += 2.0;
+		val = sin(val+0.1);
+		dx2 += val;
 	        //YieldTo(&f1);
 	}
 }
@@ -49,12 +41,17 @@ int main()
 	//printf("hello world %03d %f %lf\n", 1231321, 2.0, 2.01);
 	//fprintf(fp, "%d fg\n", 2);
 
-	rrte_task = init_task(&fun1, sp_fun1, sizeof(sp_fun1));
-        f2 = init_task(*fun2, sp_fun2, sizeof(sp_fun2));
-
-	timer_init(100);
-	cur_task = &rrte_task;
-	restore_ctx();
+	//rrte_task = init_task(&fun1, sp_fun1, sizeof(sp_fun1));
+        f2 = set_task(&guidance, sp_fun2, sizeof(sp_fun2));
+	set_cur_task_rrte();
+	
+	while(1) {
+		x1 = fun1_1(10);
+		//x1 += 1;
+		dx1 += 1.0;
+		timer_init(10);	
+		YieldTo(&f2);
+	}
 	
         //YieldTo(&f1);
 	

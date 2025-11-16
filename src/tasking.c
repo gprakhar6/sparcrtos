@@ -2,10 +2,32 @@
 #include <string.h>
 #include "tasking.h"
 
+typedef struct {
+	uint32_t i[8];
+	uint32_t l[8];
+	uint32_t o[8];
+} wndw_t;
+
+typedef struct {
+	uint32_t g[5];
+	uint32_t y;
+	uint32_t psr;
+	uint32_t pc;
+	uint32_t npc;
+	uint32_t fsr;
+	uint32_t f[32];
+	wndw_t   wndw;
+} task_ctx_t;
+
 task_ctx_t** cur_task;
 task_ctx_t* rrte_task;
 
-task_ctx_t* init_task(void *fptr, void *stack, int stack_size)
+void set_cur_task_rrte()
+{
+	cur_task = &rrte_task;
+}
+
+void* set_task(void *fptr, void *stack, int stack_size)
 {
 	task_ctx_t* f;
 	uint32_t stack_end; // leaf window
@@ -26,5 +48,6 @@ task_ctx_t* init_task(void *fptr, void *stack, int stack_size)
 		f->wndw.o[6] = stack_end - sizeof(wndw_t);
 	}
 
-	return f;
+	return (void *)f;
 }
+

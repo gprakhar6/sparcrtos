@@ -45,7 +45,7 @@ void timer_init(uint32_t quantum_ms) {
     *timer_ctrl = TIMER_LOAD;
 
     /* Enable timer with interrupt and reload */
-    *timer_ctrl = TIMER_ENABLE | TIMER_RELOAD_ENABLE | TIMER_INT_ENABLE;
-    //*timer_ctrl = TIMER_ENABLE | TIMER_INT_ENABLE;
+    //*timer_ctrl = TIMER_ENABLE | TIMER_RELOAD_ENABLE | TIMER_INT_ENABLE;
+    *timer_ctrl = TIMER_ENABLE | TIMER_INT_ENABLE;
     microsecond_counter = 0;
 }
