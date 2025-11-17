@@ -93,7 +93,7 @@
 
 	.section .traps,"ax"
 	.p2align 12
-	.global start, trap_table, timer_interrupt_handler
+	.global start, trap_table, tmr_intrpt_hndlr
 
 	.type start,#function
 	.type trap_table,#object
@@ -154,7 +154,7 @@ trap_table:
   EXT_INT_TRAP(0x15)				! 16 interrupt level 5
 	//EXT_INT_TRAP(0x16)				! 16 interrupt level 6
 	mov %psr, %l0
-	ba timer_interrupt_handler
+	ba tmr_intrpt_hndlr
 	nop
 	nop	
   EXT_INT_TRAP(0x17)				! 17 interrupt level 7

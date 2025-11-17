@@ -51,3 +51,7 @@ void* set_task(void *fptr, void *stack, int stack_size)
 	return (void *)f;
 }
 
+void** taskscheduler()
+{
+	return &rrte_task;
+}
