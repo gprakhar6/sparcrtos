@@ -3,9 +3,8 @@
 
 #include <stdint.h>
 
-void* set_task(void *fptr, void *stack, int stack_size);
+int set_task(void *fptr, void *stack, int stack_size);
 void set_cur_task_rrte();
-
 #define yield() asm volatile("ta 0x09")
 
 #endif

@@ -20,44 +20,52 @@ typedef struct {
 } task_ctx_t;
 
 task_ctx_t** cur_task;
-task_ctx_t* rrte_task;
-task_ctx_t* nxt_task;
+static task_ctx_t* rrte_task;
+
+
+static int task_nums = 0;
+static task_ctx_t* task_list[8];
+
 
 void set_cur_task_rrte()
 {
 	cur_task = &rrte_task;
 }
 
-void* set_task(void *fptr, void *stack, int stack_size)
+int set_task(void *fptr, void *stack, int stack_size)
 {
 	task_ctx_t* f;
 	uint32_t stack_end; // leaf window
+	int fail = 0;
+	
 	if((stack_size < sizeof(task_ctx_t))
 	   || (fptr == NULL)
 	   || (stack == NULL)
 	   || ((uintptr_t)stack & 0x7 != 0)) {
-		f = NULL;
+		f    = NULL;
+		fail = -1;
 	}
 	else {
 		stack_end = (uintptr_t)stack + (uintptr_t)stack_size - 8;
 		f = (task_ctx_t *)(stack_end - sizeof(task_ctx_t));
 		memset(f, 0, sizeof(task_ctx_t));
-		f->fsr = 0x09040000;
-		f->psr = 0xf39010e6;
-		f->pc  = (uint32_t)(uintptr_t)fptr;
-		f->npc  = f->pc+4;
+		f->fsr       = 0x09040000;
+		f->psr       = 0xf39010e6;
+		f->pc        = (uint32_t)(uintptr_t)fptr;
+		f->npc       = f->pc+4;
 		f->wndw.o[6] = stack_end - sizeof(wndw_t);
+		
+		task_list[task_nums++] = f;
 	}
-
-	nxt_task = f;
-	return (void *)f;
+	
+	return fail;
 }
 
 void** taskscheduler()
 {
 	if(cur_task == &rrte_task)
-		return &nxt_task;
+		return (void**)&task_list[0];
 	else
-		return &rrte_task;
+		return (void**)&rrte_task;
 }
 

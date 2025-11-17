@@ -1,3 +1,21 @@
+! Tasking Code
+! Author: Prakhar Gupta	
+
+! timer interrupt handler:
+! l0:psr (set PIL = 15)
+! l1:pc,l2:npc
+! goto StoreContext
+! 
+! yield trap handler:
+! l0:psr (set PIL = 15)
+! l1:pc,l2:npc
+! goto StoreContext
+! 
+! Store Context
+! %o0 = Call Scheduler
+! Restore Context from %o0
+! 
+	
 #define PSR_ICC_MASK    0x00F00000
 #define PSR_EF_MASK     0x00001000
 #define PSR_PIL_MASK    0x00000F00
@@ -112,7 +130,7 @@ tmr_intrpt_hndlr:
         set     taskyield, %l3
         add     %l3, 4, %l4
         jmpl    %l3, %g0
-        rett    %l4                    ! will not trap
+        rett    %l4                     ! will not trap
 
 	.global yield_trap_hndlr
 	.type yield_trap_hndlr, @function
@@ -123,13 +141,14 @@ yield_trap_hndlr:
 	set     taskyield, %l3
         add     %l3, 4, %l4
         jmpl    %l3, %g0
-        rett    %l4                    ! will not trap
-	
+        rett    %l4                     ! should not trap
+
+	! join here with interrupts disabled, trap enabled
         !! l0:psr,l1:pc,l2:npc
 taskyield:
         save    %sp, -CTX_SIZE, %sp
 	!! l0:psr,l1:pc,l2:npc
-        or      %l0, PSR_ET_MASK, %l0     ! set ET = 1, when coming from trap
+        or      %l0, PSR_ET_MASK, %l0   ! set ET = 1, when coming from trap
         st      %l0, [%sp + CTX_PSR_OFFSET]
         st      %l1, [%sp + CTX_PC_OFFSET]
         st      %l2, [%sp + CTX_NPC_OFFSET]
@@ -138,10 +157,10 @@ taskyield:
         st      %g3, [%sp + CTX_G3_OFFSET]
         st      %g4, [%sp + CTX_G4_OFFSET]
         st      %g5, [%sp + CTX_G5_OFFSET]
-        mov     %l0, %g4                    ! to restore back psr later after flush
+        mov     %l0, %g4                ! to restore back psr later after flush
         !! g4:curtask_psr,sp
-        set     cur_task, %g1               ! store the stack pointer into cur_task
-        ld      [%g1], %g2                   ! cur task has pointer to area storing sp
+        set     cur_task, %g1           ! store the stack pointer into cur_task
+        ld      [%g1], %g2              ! cur task has pointer to area storing sp
         st      %sp, [%g2]
         std     %f0, [%sp + CTX_F0_OFFSET]
         std     %f2, [%sp + CTX_F2_OFFSET]
@@ -162,16 +181,16 @@ taskyield:
         st      %fsr, [%sp + CTX_FSR_OFFSET]
         rd      %y,  %g1
         st      %g1, [%sp + CTX_Y_OFFSET]
-        restore                                 ! previous window not supposed to trap
+        restore                         ! previous window not supposed to trap
         mov     %psr, %g1
-        and     %g1, PSR_CWP_MASK, %g1          ! g2 = CWP
-        rd      %wim, %g3                       ! g3 = wim
-        mov     %g0, %wim                       ! We will save windows manually
+        and     %g1, PSR_CWP_MASK, %g1  ! g2 = CWP
+        rd      %wim, %g3               ! g3 = wim
+        mov     %g0, %wim               ! We will save windows manually
         nop
         nop
         nop
         mov     1, %g2
-        sll     %g2, %g1, %g2                   ! g2 = WIM mask for CW invalid
+        sll     %g2, %g1, %g2           ! g2 = WIM mask for CW invalid
         ! store o0 as well for the leaf window
         std     %o0, [%sp + I6_OFFSET + 8]
         std     %o2, [%sp + I6_OFFSET + 16]
@@ -207,19 +226,19 @@ taskyield:
         nop
 
 .LPall_flushed:
-        mov     %g4, %psr                       ! Restore %psr
-        nop                                     ! The three delay slots are not
-        nop                                     ! used, as writing even the icc
-        nop                                     ! field is not allowed here
+        mov     %g4, %psr               ! Restore %psr
+        nop                             ! The three delay slots are not
+        nop                             ! used, as writing even the icc
+        nop                             ! field is not allowed here
 	! call scheduler for next task
 	call    taskscheduler
         nop
 	!! o0:nxt_task
 restore_ctx:
         set     cur_task, %l0
-	st      %o0, [%l0] ! point cur_task to nxt task
-        ld      [%o0], %g1 ! load sp of cur task (switched task)
-        wr      %g0, %wim  ! clear wim, changing psr should not trap
+	st      %o0, [%l0]              ! point cur_task to nxt task
+        ld      [%o0], %g1              ! load sp of cur task (switched task)
+        wr      %g0, %wim               ! clear wim, changing psr should not trap
         nop
         nop
         nop
@@ -228,15 +247,15 @@ restore_ctx:
         nop
         nop
         nop
-        mov     %g2, %l1                  ! this might be a new window
+        mov     %g2, %l1                ! this might be a new window
         mov     %g1, %l2
         !! l2: sp to task to be loaded
-        and     %l1, PSR_CWP_MASK, %l0    ! get CWP
+        and     %l1, PSR_CWP_MASK, %l0  ! get CWP
         mov     1, %l1                    
-        add     %l0, 2, %l0
+        add     %l0, 2, %l0             !           
         sll     %l1, %l0, %l1
         srl     %l1, NUMBER_OF_REGISTER_WINDOWS, %l3 ! modulo operation
-        or      %l1, %l3, %l1                   ! wim previous invalid
+        or      %l1, %l3, %l1           ! wim previous invalid
         wr      %l1, %wim
         nop
         nop
@@ -273,8 +292,8 @@ restore_ctx:
         ldd     [%l2 + I6_OFFSET + 16], %i2
         ldd     [%l2 + I6_OFFSET + 24], %i4
         ldd     [%l2 + I6_OFFSET + 32], %i6
-	restore
-	ldd	[%sp + I0_OFFSET], %i0	! Get back saved registers
+	restore                          ! should not trap
+	ldd	[%sp + I0_OFFSET], %i0	 ! sp is valid, pseudo underflow
 	ldd	[%sp + I2_OFFSET], %i2
 	ldd	[%sp + I4_OFFSET], %i4
 	ldd	[%sp + I6_OFFSET], %i6
@@ -284,7 +303,6 @@ restore_ctx:
 	ldd	[%sp + L6_OFFSET], %l6
 	save
 	RST_PSR_ET_EN_INTRPT(%l0)
-	mov     %l3, %l2
         jmpl    %l1, %g0
-	rett    %l2
+	rett    %l3
         nop

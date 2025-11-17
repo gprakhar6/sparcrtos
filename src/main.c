@@ -28,8 +28,8 @@ void guidance()
 {
 	double val = 0.0;
 	while(1) {
-		x2++;
-		val = sin(val+0.1);
+		x2 += fun1_1(32);
+		val = sin(val) * sin(val) + cos(val) * cos(val);
 		dx2 += val;
 	        //yieldto(&rrte_task);
 		//yield();
@@ -44,7 +44,7 @@ int main()
 	//fprintf(fp, "%d fg\n", 2);
 
 	//rrte_task = init_task(&fun1, sp_fun1, sizeof(sp_fun1));
-        f2 = set_task(&guidance, sp_fun2, sizeof(sp_fun2));
+        set_task(&guidance, sp_fun2, sizeof(sp_fun2));
 	set_cur_task_rrte();
 	while(1) {
 		x1 = fun1_1(10);
