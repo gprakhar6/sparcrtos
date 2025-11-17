@@ -79,47 +79,56 @@
         .section ".text", "ax"
         .global taskscheduler           ! extern  
         .type   taskscheduler,@function
-        
+
+#define RST_PSR_ET_EN_INTRPT(reg)          \
+	mov     %psr, reg              ;   \
+	andn    reg, PSR_ET_MASK, reg  ;   \
+	andn    reg, PSR_PIL_MASK, reg ;   \
+	mov     reg, %psr              ;   \
+	nop                            ;   \
+	nop			       ;   \
+	nop
+
+#define DISABLE_INTERRUPT(reg)             \
+	mov     %psr, reg              ;   \
+	andn    reg, PSR_PIL_MASK, reg ;   \
+	or      reg, PSR_PIL_MASK, reg ;   \
+	mov     reg, %psr              ;   \
+	nop                            ;   \
+	nop			       ;   \
+	nop
+	
         .global tmr_intrpt_hndlr
         .type   tmr_intrpt_hndlr, @function
         ! interrupts enter in a new window
-        !! l0:psr,l1:pc,l2:npc
+        !! l1:pc,l2:npc
 tmr_intrpt_hndlr:
+	DISABLE_INTERRUPT(%l0)
         set     0x80000318, %l3         ! timer-1
         ld      [%l3], %l4
         or      %l4, TMR_IP_BIT, %l4    ! clear pending bit
         andn    %l4, TMR_ENBL_BIT, %l4  ! disable timer
         st      %l4, [%l3]
-        set     yield_intrpt_path, %l3
+        set     taskyield, %l3
         add     %l3, 4, %l4
         jmpl    %l3, %g0
         rett    %l4                    ! will not trap
+
+	.global yield_trap_hndlr
+	.type yield_trap_hndlr, @function
+yield_trap_hndlr:
+	DISABLE_INTERRUPT(%l0)
+	add     %l1, 4, %l1
+	add     %l2, 4, %l2
+	set     taskyield, %l3
+        add     %l3, 4, %l4
+        jmpl    %l3, %g0
+        rett    %l4                    ! will not trap
+	
         !! l0:psr,l1:pc,l2:npc
-        ! yieldto: stores caller ctx and switch to task i0
-        ! i0: points to mem containing sp of nxt task
-        .global yieldto
-        .type   yieldto,@function
-yieldto:
+taskyield:
         save    %sp, -CTX_SIZE, %sp
-        mov     %psr, %l0
-        mov     %i7, %l1
-        add     %l1, 4, %l1
-        add     %l1, 4, %l2
-        mov     %i0, %l3
-        b       yield_fncall_path
-        nop
-        !! l0:psr,l1:pc,l2:npc,o0:nxt_task
-yield_intrpt_path:
-        !call    taskscheduler
-        !set      rrte_task, %o0
-        nop
-        save     %sp, -CTX_SIZE, %sp
-        !mov      %i0, %l3
-        set      rrte_task, %l3
-        !! l0:psr,l1:pc,l2:npc,l3:nxt_task
-        ! interrupt path joins fun call path
-        !! l0:psr,l1:pc,l2:npc,l3:nxt_task
-yield_fncall_path:
+	!! l0:psr,l1:pc,l2:npc
         or      %l0, PSR_ET_MASK, %l0     ! set ET = 1, when coming from trap
         st      %l0, [%sp + CTX_PSR_OFFSET]
         st      %l1, [%sp + CTX_PC_OFFSET]
@@ -129,12 +138,11 @@ yield_fncall_path:
         st      %g3, [%sp + CTX_G3_OFFSET]
         st      %g4, [%sp + CTX_G4_OFFSET]
         st      %g5, [%sp + CTX_G5_OFFSET]
-        mov     %l0, %g5                    ! to restore back psr later after flush
-        !! g5:curtask_psr,sp
+        mov     %l0, %g4                    ! to restore back psr later after flush
+        !! g4:curtask_psr,sp
         set     cur_task, %g1               ! store the stack pointer into cur_task
         ld      [%g1], %g2                   ! cur task has pointer to area storing sp
         st      %sp, [%g2]
-	mov     %l3, %g4                     ! point g4 to nxt task
         std     %f0, [%sp + CTX_F0_OFFSET]
         std     %f2, [%sp + CTX_F2_OFFSET]
         std     %f4, [%sp + CTX_F4_OFFSET]
@@ -199,21 +207,18 @@ yield_fncall_path:
         nop
 
 .LPall_flushed:
-        mov     %g5, %psr                       ! Restore %psr
+        mov     %g4, %psr                       ! Restore %psr
         nop                                     ! The three delay slots are not
         nop                                     ! used, as writing even the icc
         nop                                     ! field is not allowed here
-        restore
-	mov     %g4, %o0
-        ! restore_ctx goes to new window and
-        ! restors the cur_task  
-        .global restore_ctx
-        .type restore_ctx, @function
+	! call scheduler for next task
+	call    taskscheduler
+        nop
+	!! o0:nxt_task
 restore_ctx:
-        save
         set     cur_task, %l0
-	st      %i0, [%l0] ! point cur_task to nxt task
-        ld      [%i0], %g1 ! load sp of cur task (switched task)
+	st      %o0, [%l0] ! point cur_task to nxt task
+        ld      [%o0], %g1 ! load sp of cur task (switched task)
         wr      %g0, %wim  ! clear wim, changing psr should not trap
         nop
         nop
@@ -228,7 +233,7 @@ restore_ctx:
         !! l2: sp to task to be loaded
         and     %l1, PSR_CWP_MASK, %l0    ! get CWP
         mov     1, %l1                    
-        add     %l0, 1, %l0
+        add     %l0, 2, %l0
         sll     %l1, %l0, %l1
         srl     %l1, NUMBER_OF_REGISTER_WINDOWS, %l3 ! modulo operation
         or      %l1, %l3, %l1                   ! wim previous invalid
@@ -260,18 +265,26 @@ restore_ctx:
         ld      [%l2 + CTX_G3_OFFSET], %g3
         ld      [%l2 + CTX_G4_OFFSET], %g4 
         ld      [%l2 + CTX_G5_OFFSET], %g5
-        ld      [%l2 + CTX_PC_OFFSET], %g6   ! Reserved for OS
-        ld      [%l2 + CTX_NPC_OFFSET], %g7  ! reserved for OS
+        ld      [%l2 + CTX_PC_OFFSET], %l1  
+        ld      [%l2 + CTX_NPC_OFFSET], %l3
         ! store the previous window out registers
         add     %l2, CTX_SIZE, %l2
         ldd     [%l2 + I6_OFFSET + 8], %i0
         ldd     [%l2 + I6_OFFSET + 16], %i2
         ldd     [%l2 + I6_OFFSET + 24], %i4
         ldd     [%l2 + I6_OFFSET + 32], %i6
-        ! if interrupt comes here we are in trouble as g6,g7
-        ! may get clobbered. fix it later with rett mech
-        ! rett not working in hardware for mysterious reason
-        restore
-        jmpl    %g6, %g0
-        jmpl    %g7, %g0
+	restore
+	ldd	[%sp + I0_OFFSET], %i0	! Get back saved registers
+	ldd	[%sp + I2_OFFSET], %i2
+	ldd	[%sp + I4_OFFSET], %i4
+	ldd	[%sp + I6_OFFSET], %i6
+	ldd	[%sp + L0_OFFSET], %l0
+	ldd	[%sp + L2_OFFSET], %l2
+	ldd	[%sp + L4_OFFSET], %l4
+	ldd	[%sp + L6_OFFSET], %l6
+	save
+	RST_PSR_ET_EN_INTRPT(%l0)
+	mov     %l3, %l2
+        jmpl    %l1, %g0
+	rett    %l2
         nop

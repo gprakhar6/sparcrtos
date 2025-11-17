@@ -32,6 +32,7 @@ void guidance()
 		val = sin(val+0.1);
 		dx2 += val;
 	        //yieldto(&rrte_task);
+		//yield();
 	}
 }
 
@@ -45,13 +46,12 @@ int main()
 	//rrte_task = init_task(&fun1, sp_fun1, sizeof(sp_fun1));
         f2 = set_task(&guidance, sp_fun2, sizeof(sp_fun2));
 	set_cur_task_rrte();
-	
 	while(1) {
 		x1 = fun1_1(10);
 		//x1 += 1;
 		dx1 += 1.0;
-		timer_init(100);	
-		yieldto(&f2);
+		timer_init(100);
+		yield();
 	}
 	
         //YieldTo(&f1);

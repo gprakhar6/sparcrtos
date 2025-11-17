@@ -153,10 +153,10 @@ trap_table:
   EXT_INT_TRAP(0x14)				! 14 interrupt level 4
   EXT_INT_TRAP(0x15)				! 16 interrupt level 5
 	//EXT_INT_TRAP(0x16)				! 16 interrupt level 6
-	mov %psr, %l0
 	ba tmr_intrpt_hndlr
 	nop
-	nop	
+	nop
+	nop
   EXT_INT_TRAP(0x17)				! 17 interrupt level 7
   EXT_INT_TRAP(0x18)				! 18 interrupt level 8
   EXT_INT_TRAP(0x19)				! 19 interrupt level 9
@@ -224,7 +224,11 @@ trap_table:
   SET_TRAP(flush_windows, 0x83)			! 83 flush windows
   BAD_TRAP1(0x84); BAD_TRAP1(0x85); BAD_TRAP1(0x86); BAD_TRAP1(0x87)	! 84 - 87
   SET_TRAP(mask_interrupt_level, 0x88)		! 88 mask interrupt level
-  BAD_TRAP1(0x89); BAD_TRAP1(0x8A); BAD_TRAP1(0x8B);			! 89 - 8B
+	b yield_trap_hndlr                      ! 89
+	nop
+	nop
+	nop
+  BAD_TRAP1(0x8A); BAD_TRAP1(0x8B);			! 8A - 8B
   BAD_TRAP1(0x8C); BAD_TRAP1(0x8D); BAD_TRAP1(0x8E); BAD_TRAP1(0x8F);	! 8C - 8F
   BAD_TRAP1(0x90); BAD_TRAP1(0x91); BAD_TRAP1(0x92); BAD_TRAP1(0x93);	! 90 - 93
   BAD_TRAP1(0x94); BAD_TRAP1(0x95); BAD_TRAP1(0x96); BAD_TRAP1(0x97);	! 94 - 97

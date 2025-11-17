@@ -21,6 +21,7 @@ typedef struct {
 
 task_ctx_t** cur_task;
 task_ctx_t* rrte_task;
+task_ctx_t* nxt_task;
 
 void set_cur_task_rrte()
 {
@@ -48,10 +49,15 @@ void* set_task(void *fptr, void *stack, int stack_size)
 		f->wndw.o[6] = stack_end - sizeof(wndw_t);
 	}
 
+	nxt_task = f;
 	return (void *)f;
 }
 
 void** taskscheduler()
 {
-	return &rrte_task;
+	if(cur_task == &rrte_task)
+		return &nxt_task;
+	else
+		return &rrte_task;
 }
+
