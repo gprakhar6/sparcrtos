@@ -22,7 +22,7 @@
 #define I5_OFFSET       0x34
 #define I6_OFFSET       0x38
 #define I7_OFFSET       0x3C
-	
+        
 #define NUMBER_OF_REGISTER_WINDOWS     8
 
 #define CTX_G1_OFFSET   (0)
@@ -72,106 +72,106 @@
 #define TMR_IP_BIT      0x10
 #define TMR_ENBL_BIT    0x01
 
-	.section ".data", "aw"
-	
-	.global cur_task, rrte_task     ! extern
-	
-	.section ".text", "ax"
-	.global taskscheduler           ! extern  
-	.type   taskscheduler,@function
-	
-	.global tmr_intrpt_hndlr
-	.type   tmr_intrpt_hndlr, @function
-	! interrupts enter in a new window
-	!! l0:psr,l1:pc,l2:npc
+        .section ".data", "aw"
+        
+        .global cur_task, rrte_task     ! extern
+        
+        .section ".text", "ax"
+        .global taskscheduler           ! extern  
+        .type   taskscheduler,@function
+        
+        .global tmr_intrpt_hndlr
+        .type   tmr_intrpt_hndlr, @function
+        ! interrupts enter in a new window
+        !! l0:psr,l1:pc,l2:npc
 tmr_intrpt_hndlr:
-	set     0x80000318, %l3         ! timer-1
-	ld      [%l3], %l4
-	or      %l4, TMR_IP_BIT, %l4    ! clear pending bit
-	andn    %l4, TMR_ENBL_BIT, %l4  ! disable timer
-	st      %l4, [%l3]
-	set     yield_intrpt_path, %l3
-	add     %l3, 4, %l4
-	jmpl    %l3, %g0
-	rett    %l4                    ! will not trap
-	!! l0:psr,l1:pc,l2:npc
-	! yieldto: stores caller ctx and switch to task i0
-	! i0: points to mem containing sp of nxt task
-	.global yieldto
-	.type   yieldto,@function
+        set     0x80000318, %l3         ! timer-1
+        ld      [%l3], %l4
+        or      %l4, TMR_IP_BIT, %l4    ! clear pending bit
+        andn    %l4, TMR_ENBL_BIT, %l4  ! disable timer
+        st      %l4, [%l3]
+        set     yield_intrpt_path, %l3
+        add     %l3, 4, %l4
+        jmpl    %l3, %g0
+        rett    %l4                    ! will not trap
+        !! l0:psr,l1:pc,l2:npc
+        ! yieldto: stores caller ctx and switch to task i0
+        ! i0: points to mem containing sp of nxt task
+        .global yieldto
+        .type   yieldto,@function
 yieldto:
-	save    %sp, -CTX_SIZE, %sp
-	mov     %psr, %l0
-	mov     %i7, %l1
-	add     %l1, 4, %l1
-	add     %l1, 4, %l2
-	mov     %i0, %l3
-	b       yield_fncall_path
-	nop
-	!! l0:psr,l1:pc,l2:npc,o0:nxt_task
+        save    %sp, -CTX_SIZE, %sp
+        mov     %psr, %l0
+        mov     %i7, %l1
+        add     %l1, 4, %l1
+        add     %l1, 4, %l2
+        mov     %i0, %l3
+        b       yield_fncall_path
+        nop
+        !! l0:psr,l1:pc,l2:npc,o0:nxt_task
 yield_intrpt_path:
-	!call    taskscheduler
-	!set      rrte_task, %o0
-	nop
-	save     %sp, -CTX_SIZE, %sp
-	!mov      %i0, %l3
-	set      rrte_task, %l3
-	!! l0:psr,l1:pc,l2:npc,l3:nxt_task
-	! interrupt path joins fun call path
-	!! l0:psr,l1:pc,l2:npc,l3:nxt_task
+        !call    taskscheduler
+        !set      rrte_task, %o0
+        nop
+        save     %sp, -CTX_SIZE, %sp
+        !mov      %i0, %l3
+        set      rrte_task, %l3
+        !! l0:psr,l1:pc,l2:npc,l3:nxt_task
+        ! interrupt path joins fun call path
+        !! l0:psr,l1:pc,l2:npc,l3:nxt_task
 yield_fncall_path:
-	or      %l0, PSR_ET_MASK, %l0     ! set ET = 1, when coming from trap
-	st      %l0, [%sp + CTX_PSR_OFFSET]
-	st      %l1, [%sp + CTX_PC_OFFSET]
-	st      %l2, [%sp + CTX_NPC_OFFSET]
-	st      %g1, [%sp + CTX_G1_OFFSET]  
-	st      %g2, [%sp + CTX_G2_OFFSET]
-	st      %g3, [%sp + CTX_G3_OFFSET]
-	st      %g4, [%sp + CTX_G4_OFFSET]
-	st      %g5, [%sp + CTX_G5_OFFSET]
-	mov     %l0, %g5                    ! to restore back psr later after flush
-	!! g5:curtask_psr,sp
-	set     cur_task, %g1               ! store the stack pointer into cur_task
-	ld      [%g1], %g2                   ! cur task has pointer to area storing sp
-	st      %sp, [%g2]
-	st      %l3, [%g1]                   ! change to cur_task to next task
-	std     %f0, [%sp + CTX_F0_OFFSET]
-	std     %f2, [%sp + CTX_F2_OFFSET]
-	std     %f4, [%sp + CTX_F4_OFFSET]
-	std     %f6, [%sp + CTX_F6_OFFSET]
-	std     %f8, [%sp + CTX_F8_OFFSET]
-	std     %f10, [%sp + CTX_F10_OFFSET]
-	std     %f12, [%sp + CTX_F12_OFFSET]
-	std     %f14, [%sp + CTX_F14_OFFSET]
-	std     %f16, [%sp + CTX_F16_OFFSET]
-	std     %f18, [%sp + CTX_F18_OFFSET]
-	std     %f20, [%sp + CTX_F20_OFFSET]
-	std     %f22, [%sp + CTX_F22_OFFSET]
-	std     %f24, [%sp + CTX_F24_OFFSET]
-	std     %f26, [%sp + CTX_F26_OFFSET]
-	std     %f28, [%sp + CTX_F28_OFFSET]
-	std     %f30, [%sp + CTX_F30_OFFSET]
-	st      %fsr, [%sp + CTX_FSR_OFFSET]
-	rd      %y,  %g1
-	st      %g1, [%sp + CTX_Y_OFFSET]
-	restore                                 ! previous window not supposed to trap
-	mov	%psr, %g2
-        and     %g2, PSR_CWP_MASK, %g2		! g2 = CWP
-	rd	%wim, %g3			! g3 = wim
-	mov	%g0, %wim			! We will save windows manually
-	nop
-	nop
-	nop
-        mov     1, %g4
-        sll     %g4, %g2, %g4			! g4 = WIM mask for CW invalid
-	! store o0 as well for the leaf window
-	std     %o0, [%sp + I6_OFFSET + 8]
+        or      %l0, PSR_ET_MASK, %l0     ! set ET = 1, when coming from trap
+        st      %l0, [%sp + CTX_PSR_OFFSET]
+        st      %l1, [%sp + CTX_PC_OFFSET]
+        st      %l2, [%sp + CTX_NPC_OFFSET]
+        st      %g1, [%sp + CTX_G1_OFFSET]  
+        st      %g2, [%sp + CTX_G2_OFFSET]
+        st      %g3, [%sp + CTX_G3_OFFSET]
+        st      %g4, [%sp + CTX_G4_OFFSET]
+        st      %g5, [%sp + CTX_G5_OFFSET]
+        mov     %l0, %g5                    ! to restore back psr later after flush
+        !! g5:curtask_psr,sp
+        set     cur_task, %g1               ! store the stack pointer into cur_task
+        ld      [%g1], %g2                   ! cur task has pointer to area storing sp
+        st      %sp, [%g2]
+	mov     %l3, %g4                     ! point g4 to nxt task
+        std     %f0, [%sp + CTX_F0_OFFSET]
+        std     %f2, [%sp + CTX_F2_OFFSET]
+        std     %f4, [%sp + CTX_F4_OFFSET]
+        std     %f6, [%sp + CTX_F6_OFFSET]
+        std     %f8, [%sp + CTX_F8_OFFSET]
+        std     %f10, [%sp + CTX_F10_OFFSET]
+        std     %f12, [%sp + CTX_F12_OFFSET]
+        std     %f14, [%sp + CTX_F14_OFFSET]
+        std     %f16, [%sp + CTX_F16_OFFSET]
+        std     %f18, [%sp + CTX_F18_OFFSET]
+        std     %f20, [%sp + CTX_F20_OFFSET]
+        std     %f22, [%sp + CTX_F22_OFFSET]
+        std     %f24, [%sp + CTX_F24_OFFSET]
+        std     %f26, [%sp + CTX_F26_OFFSET]
+        std     %f28, [%sp + CTX_F28_OFFSET]
+        std     %f30, [%sp + CTX_F30_OFFSET]
+        st      %fsr, [%sp + CTX_FSR_OFFSET]
+        rd      %y,  %g1
+        st      %g1, [%sp + CTX_Y_OFFSET]
+        restore                                 ! previous window not supposed to trap
+        mov     %psr, %g1
+        and     %g1, PSR_CWP_MASK, %g1          ! g2 = CWP
+        rd      %wim, %g3                       ! g3 = wim
+        mov     %g0, %wim                       ! We will save windows manually
+        nop
+        nop
+        nop
+        mov     1, %g2
+        sll     %g2, %g1, %g2                   ! g2 = WIM mask for CW invalid
+        ! store o0 as well for the leaf window
+        std     %o0, [%sp + I6_OFFSET + 8]
         std     %o2, [%sp + I6_OFFSET + 16]
         std     %o4, [%sp + I6_OFFSET + 24]
         std     %o6, [%sp + I6_OFFSET + 32]
 .LPflush_window:
-	/* Invariant: %g2 is free, %g3 = WIM, %g4 = WIM mask for current window
-	/* Save the current window on the stack */
+        /* %g3:WIM, %g2:WIM mask for current window
+        /* Save the current window on the stack */
         std     %l0, [%sp + L0_OFFSET]
         std     %l2, [%sp + L2_OFFSET]
         std     %l4, [%sp + L4_OFFSET]
@@ -181,96 +181,97 @@ yield_fncall_path:
         std     %i2, [%sp + I2_OFFSET]
         std     %i4, [%sp + I4_OFFSET]
         std     %i6, [%sp + I6_OFFSET]
-	
-        sll     %g4, 1, %g2			! rotate the CW mask left 1
-        srl     %g4, NUMBER_OF_REGISTER_WINDOWS - 1, %g4
-        or      %g4, %g2, %g4			! g4 = CW mask if we do one
-						! restore
-        and     %g4, 0xFF, %g4			! Take only the least
-						! significant byte
+        
+        sll     %g2, 1, %g1                     ! rotate the CW mask left 1
+        srl     %g2, NUMBER_OF_REGISTER_WINDOWS - 1, %g2
+        or      %g2, %g1, %g2                   ! g2 = CW mask if we do one
+                                                ! restore
+        and     %g2, 0xFF, %g2                  ! Take only the least
+                                                ! significant byte
 
-	restore					! back one window
+        restore                                 ! back one window
 
-	/* If we have already arrived to the invalid window then stop.
-	   Otherwise, continue flushing windows. */
+        /* If we have already arrived to the invalid window then stop.
+           Otherwise, continue flushing windows. */
 
-        cmp     %g3, %g4			! Any windows to flush?
-        bne     .LPflush_window			! No, then continue
+        cmp     %g3, %g2                        ! Any windows to flush?
+        bne     .LPflush_window                 ! No, then continue
         nop
 
 .LPall_flushed:
-        mov     %g5, %psr			! Restore %psr
-	nop					! The three delay slots are not
-	nop					! used, as writing even the icc
-	nop					! field is not allowed here
-	restore
-	! restore_ctx goes to new window and
-	! restors the cur_task	
-	.global restore_ctx
-	.type restore_ctx, @function
+        mov     %g5, %psr                       ! Restore %psr
+        nop                                     ! The three delay slots are not
+        nop                                     ! used, as writing even the icc
+        nop                                     ! field is not allowed here
+        restore
+	mov     %g4, %o0
+        ! restore_ctx goes to new window and
+        ! restors the cur_task  
+        .global restore_ctx
+        .type restore_ctx, @function
 restore_ctx:
-	save
-	set     cur_task, %l0
-	ld      [%l0], %l1
-	ld      [%l1], %g1 ! load sp of cur task (switched task)
-	wr      %g0, %wim  ! clear wim, changing psr should not trap
-	nop
-	nop
-	nop
-	ld      [%g1 + CTX_PSR_OFFSET], %g2
-	wr      %g2, %psr
-	nop
-	nop
-	nop
-	mov     %g2, %l1                  ! this might be a new window
-	mov     %g1, %l2
-	!! l2: sp to task to be loaded
-	and     %l1, PSR_CWP_MASK, %l0    ! get CWP
-	mov     1, %l1                    
-	add     %l0, 1, %l0
-	sll     %l1, %l0, %l1
-	srl     %l1, NUMBER_OF_REGISTER_WINDOWS, %l3 ! modulo operation
-	or      %l1, %l3, %l1                   ! wim previous invalid
-	wr      %l1, %wim
-	nop
-	nop
-	nop
-	ld      [%l2 + CTX_Y_OFFSET],  %g1
-	wr      %g1, %y	
-	ldd     [%l2 + CTX_F0_OFFSET], %f0
-	ldd     [%l2 + CTX_F2_OFFSET], %f2
-	ldd     [%l2 + CTX_F4_OFFSET], %f4
-	ldd     [%l2 + CTX_F6_OFFSET], %f6
-	ldd     [%l2 + CTX_F8_OFFSET], %f8
-	ldd     [%l2 + CTX_F10_OFFSET], %f10
-	ldd     [%l2 + CTX_F12_OFFSET], %f12
-	ldd     [%l2 + CTX_F14_OFFSET], %f14
-	ldd     [%l2 + CTX_F16_OFFSET], %f16
-	ldd     [%l2 + CTX_F18_OFFSET], %f18
-	ldd     [%l2 + CTX_F20_OFFSET], %f20
-	ldd     [%l2 + CTX_F22_OFFSET], %f22
-	ldd     [%l2 + CTX_F24_OFFSET], %f24
-	ldd     [%l2 + CTX_F26_OFFSET], %f26
-	ldd     [%l2 + CTX_F28_OFFSET], %f28
-	ldd     [%l2 + CTX_F30_OFFSET], %f30
-	ld      [%l2 + CTX_FSR_OFFSET], %fsr
-	ld      [%l2 + CTX_G1_OFFSET], %g1
-	ld      [%l2 + CTX_G2_OFFSET], %g2
-	ld      [%l2 + CTX_G3_OFFSET], %g3
-	ld      [%l2 + CTX_G4_OFFSET], %g4 
-	ld      [%l2 + CTX_G5_OFFSET], %g5
-	ld      [%l2 + CTX_PC_OFFSET], %g6   ! Reserved for OS
-	ld      [%l2 + CTX_NPC_OFFSET], %g7  ! reserved for OS
-	! store the previous window out registers
-	add     %l2, CTX_SIZE, %l2
-	ldd     [%l2 + I6_OFFSET + 8], %i0
-	ldd     [%l2 + I6_OFFSET + 16], %i2
-	ldd     [%l2 + I6_OFFSET + 24], %i4
-	ldd     [%l2 + I6_OFFSET + 32], %i6
-	! if interrupt comes here we are in trouble as g6,g7
-	! may get clobbered. fix it later with rett mech
-	! rett not working in hardware for mysterious reason
-	restore
-	jmpl    %g6, %g0
-	jmpl    %g7, %g0
-	nop
+        save
+        set     cur_task, %l0
+	st      %i0, [%l0] ! point cur_task to nxt task
+        ld      [%i0], %g1 ! load sp of cur task (switched task)
+        wr      %g0, %wim  ! clear wim, changing psr should not trap
+        nop
+        nop
+        nop
+        ld      [%g1 + CTX_PSR_OFFSET], %g2
+        wr      %g2, %psr
+        nop
+        nop
+        nop
+        mov     %g2, %l1                  ! this might be a new window
+        mov     %g1, %l2
+        !! l2: sp to task to be loaded
+        and     %l1, PSR_CWP_MASK, %l0    ! get CWP
+        mov     1, %l1                    
+        add     %l0, 1, %l0
+        sll     %l1, %l0, %l1
+        srl     %l1, NUMBER_OF_REGISTER_WINDOWS, %l3 ! modulo operation
+        or      %l1, %l3, %l1                   ! wim previous invalid
+        wr      %l1, %wim
+        nop
+        nop
+        nop
+        ld      [%l2 + CTX_Y_OFFSET],  %g1
+        wr      %g1, %y 
+        ldd     [%l2 + CTX_F0_OFFSET], %f0
+        ldd     [%l2 + CTX_F2_OFFSET], %f2
+        ldd     [%l2 + CTX_F4_OFFSET], %f4
+        ldd     [%l2 + CTX_F6_OFFSET], %f6
+        ldd     [%l2 + CTX_F8_OFFSET], %f8
+        ldd     [%l2 + CTX_F10_OFFSET], %f10
+        ldd     [%l2 + CTX_F12_OFFSET], %f12
+        ldd     [%l2 + CTX_F14_OFFSET], %f14
+        ldd     [%l2 + CTX_F16_OFFSET], %f16
+        ldd     [%l2 + CTX_F18_OFFSET], %f18
+        ldd     [%l2 + CTX_F20_OFFSET], %f20
+        ldd     [%l2 + CTX_F22_OFFSET], %f22
+        ldd     [%l2 + CTX_F24_OFFSET], %f24
+        ldd     [%l2 + CTX_F26_OFFSET], %f26
+        ldd     [%l2 + CTX_F28_OFFSET], %f28
+        ldd     [%l2 + CTX_F30_OFFSET], %f30
+        ld      [%l2 + CTX_FSR_OFFSET], %fsr
+        ld      [%l2 + CTX_G1_OFFSET], %g1
+        ld      [%l2 + CTX_G2_OFFSET], %g2
+        ld      [%l2 + CTX_G3_OFFSET], %g3
+        ld      [%l2 + CTX_G4_OFFSET], %g4 
+        ld      [%l2 + CTX_G5_OFFSET], %g5
+        ld      [%l2 + CTX_PC_OFFSET], %g6   ! Reserved for OS
+        ld      [%l2 + CTX_NPC_OFFSET], %g7  ! reserved for OS
+        ! store the previous window out registers
+        add     %l2, CTX_SIZE, %l2
+        ldd     [%l2 + I6_OFFSET + 8], %i0
+        ldd     [%l2 + I6_OFFSET + 16], %i2
+        ldd     [%l2 + I6_OFFSET + 24], %i4
+        ldd     [%l2 + I6_OFFSET + 32], %i6
+        ! if interrupt comes here we are in trouble as g6,g7
+        ! may get clobbered. fix it later with rett mech
+        ! rett not working in hardware for mysterious reason
+        restore
+        jmpl    %g6, %g0
+        jmpl    %g7, %g0
+        nop
